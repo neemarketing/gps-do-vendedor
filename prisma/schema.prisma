@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MeetingStatus {
+  UPLOADED
+  TRANSCRIBING
+  TRANSCRIBED
+  ANALYZING
+  ANALYZED
+  FAILED
+}
+
+enum MeetingResult {
+  EM_NEGOCIACAO
+  GANHA
+  PERDIDA
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  skills       Skill[]
+  meetings     Meeting[]
+}
+
+model Skill {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy   User   @relation(fields: [createdById], references: [id])
+  createdById String
+
+  // Empresa
+  companyName        String
+  companyPositioning String?
+  companyValueProp    String?
+  companyDifferentials String?
+  companyAuthority    String?
+  companyDelivery     String?
+
+  // Cliente ideal
+  icpProfile      String?
+  icpRevenue      String?
+  icpStructure    String?
+  icpMoment       String?
+  icpPains        String?
+  icpDesires      String?
+  icpFears        String?
+  icpGoodFitSigns String?
+  icpBadFitSigns  String?
+
+  // Roteiro comercial
+  scriptOpening       String?
+  scriptDiagnosis      String?
+  scriptKeyQuestions   String?
+  scriptQualification  String?
+  scriptPresentation   String?
+  scriptOffer          String?
+  scriptObjections      String?
+  scriptClosing         String?
+  scriptNextStep         String?
+
+  products  Product[]
+  objections Objection[]
+  meetings  Meeting[]
+}
+
+model Product {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  skill   Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  skillId String
+
+  name         String
+  description  String?
+  targetPublic String?
+  problemsSolved String?
+  deliverables String?
+  timeline     String?
+  price        String?
+  conditions   String?
+  guarantees   String?
+  limitations  String?
+
+  meetings Meeting[]
+}
+
+model Objection {
+  id        String @id @default(cuid())
+  skill     Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  skillId   String
+
+  label            String
+  recommendedReply String?
+}
+
+model Meeting {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  createdBy   User   @relation(fields: [createdById], references: [id])
+  createdById String
+
+  skill   Skill  @relation(fields: [skillId], references: [id])
+  skillId String
+
+  product   Product? @relation(fields: [productId], references: [id])
+  productId String?
+
+  title    String
+  status   MeetingStatus @default(UPLOADED)
+  result   MeetingResult @default(EM_NEGOCIACAO)
+
+  sourceType    String   // "audio" | "video" | "transcript"
+  filePath      String?
+  rawTranscript String?  // provided or generated transcript text
+  diarizedTranscript Json? // structured [{speaker, start, end, text}]
+
+  analysis  Json?    // structured Replay da Venda report
+  errorMessage String?
+}
