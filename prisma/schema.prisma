@@ -3,8 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon: DATABASE_URL is the pooled (pgbouncer) connection used at runtime;
+  // DIRECT_URL is the unpooled connection Prisma needs for migrations.
+  directUrl = env("DIRECT_URL")
 }
 
 enum MeetingStatus {

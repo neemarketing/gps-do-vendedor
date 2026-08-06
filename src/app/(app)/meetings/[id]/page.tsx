@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import type { AnalysisReport } from "@/lib/types";
 import { setMeetingResult, reprocessMeeting } from "../actions";
 
+// reprocessMeeting roda o pipeline completo de novo — mesma justificativa
+// do maxDuration em meetings/new/page.tsx.
+export const maxDuration = 300;
+
 const RESULT_LABEL: Record<string, string> = {
   EM_NEGOCIACAO: "Em negociação",
   GANHA: "Ganha",

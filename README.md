@@ -45,15 +45,19 @@ depois de validar a inteligência do produto.
   pode errar em reuniões com muitas interrupções. Para diarização acústica
   real, trocar por um provedor com diarização nativa (AssemblyAI, Deepgram)
   é o próximo passo natural.
-- **Armazenamento local em disco** (`UPLOAD_DIR`, padrão `./uploads`). Ótimo
-  para rodar em um servidor Node persistente. **Não funciona em deploy
-  serverless (ex: Vercel)** porque o filesystem não é persistente entre
-  invocações — nesse caso é necessário trocar por um storage externo (S3 ou
-  equivalente) antes de ir para produção.
+- **Armazenamento de uploads**: em disco local por padrão (`UPLOAD_DIR`).
+  Quando `BLOB_READ_WRITE_TOKEN` está configurado (Vercel Blob), o app usa
+  Blob storage automaticamente em vez do disco — necessário em deploys
+  serverless como a Vercel, onde o filesystem não é persistente entre
+  invocações.
 - O pipeline (transcrição + análise) roda de forma síncrona dentro da
   server action de upload — para reuniões longas isso pode levar alguns
   minutos e prende a requisição. Não há fila de processamento em background
-  nesta versão.
+  nesta versão. Na Vercel isso também esbarra no limite de duração da
+  function: configuramos `maxDuration = 300` (5 min) nas rotas do pipeline,
+  mas o **plano Hobby ignora esse valor e trava em 60s** — reuniões de áudio
+  longas só são confiáveis no plano Pro. Transcrição já pronta (texto colado)
+  não tem esse risco.
 - Sem multi-tenant/permissões por papel — qualquer usuário logado vê todas
   as skills e reuniões (adequado para o uso interno da agência no MVP).
 
@@ -90,6 +94,65 @@ Gerar um `AUTH_SECRET`: `openssl rand -base64 32`.
 5. Marcar o resultado da reunião (Ganha / Perdida / Em negociação) para
    alimentar as métricas do Dashboard e os ciclos de teste do plano de
    validação.
+
+## Deploy (Vercel + Neon)
+
+Passo a passo para colocar no ar num link acessível, sem rodar na máquina de
+ninguém. Leva uns 10 minutos e não precisa mexer em código.
+
+**1. Banco de dados — [Neon](https://neon.tech)**
+1. Crie uma conta grátis e um novo projeto (região `us-east` ou mais perto
+   dos usuários).
+2. Na tela do projeto, copie a **connection string "Pooled connection"** →
+   isso vira `DATABASE_URL`.
+3. Copie também a **"Direct connection"** (sem o `-pooler` no host) → isso
+   vira `DIRECT_URL`. O Prisma usa a pooled para o app e a direta só para
+   rodar migrations.
+
+**2. Deploy — [Vercel](https://vercel.com)**
+1. Crie uma conta (dá para logar com a conta do GitHub da organização
+   `neemarketing`) e clique em **Add New → Project**.
+2. Importe o repositório `neemarketing/gps-do-vendedor`. Como o branch
+   `claude/gps-vendedor-mvp-ydmx6i` é o branch padrão do repositório, a
+   Vercel já vai propor ele — mantenha.
+3. Em **Environment Variables**, adicione:
+   - `DATABASE_URL` e `DIRECT_URL` → os dois valores do Neon (passo 1)
+   - `AUTH_SECRET` → gere com `openssl rand -base64 32`
+   - `OPENAI_API_KEY` → chave da OpenAI
+   - `ANTHROPIC_API_KEY` → chave da Anthropic
+   - `SEED_USER_EMAIL`, `SEED_USER_PASSWORD`, `SEED_USER_NAME` → login do
+     primeiro usuário
+4. Clique em **Deploy**. A primeira build cria o client do Prisma
+   automaticamente (`postinstall`), mas **as tabelas ainda não existem** —
+   isso é o próximo passo.
+
+**3. Habilitar upload de áudio/vídeo — Vercel Blob**
+1. No projeto já criado, vá em **Storage → Create Database → Blob**.
+2. Conecte o Blob Store ao projeto — a Vercel preenche
+   `BLOB_READ_WRITE_TOKEN` sozinha e já reimplanta.
+3. Sem isso, upload de transcrição em texto ainda funciona; áudio/vídeo não.
+
+**4. Criar as tabelas e o primeiro usuário**
+Rode isto uma vez, da sua máquina, apontando para o banco do Neon (troque
+pelos valores reais copiados no passo 1):
+```bash
+DATABASE_URL="postgresql://...neon-pooled..." \
+DIRECT_URL="postgresql://...neon-direct..." \
+npx prisma migrate deploy
+
+DATABASE_URL="postgresql://...neon-pooled..." \
+SEED_USER_EMAIL="admin@nee.com.br" SEED_USER_PASSWORD="escolha-uma-senha" \
+npx tsx prisma/seed.ts
+```
+
+Pronto — o link do projeto na Vercel (`https://SEU-PROJETO.vercel.app`) já
+está no ar com login funcionando.
+
+**Depois de qualquer mudança no código**: só dar push no branch — a Vercel
+reimplanta sozinha. Se mudar o `schema.prisma`, rodar `prisma migrate dev`
+localmente para gerar a migration e commitar a pasta `prisma/migrations/`;
+o `npx prisma migrate deploy` do passo 4 aplica migrations novas contra o
+banco de produção quando necessário.
 
 ## Próximos passos (fora do escopo deste MVP)
 

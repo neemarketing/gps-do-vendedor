@@ -2,6 +2,11 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import MeetingForm from "@/components/MeetingForm";
 
+// Transcrição + análise rodam de forma síncrona no upload; em produção na
+// Vercel isso precisa de mais tempo que o padrão de 10s (plano Pro permite
+// até 300s — no Hobby o teto é 60s mesmo configurando este valor).
+export const maxDuration = 300;
+
 export default async function NewMeetingPage() {
   const skills = await prisma.skill.findMany({
     orderBy: { createdAt: "desc" },

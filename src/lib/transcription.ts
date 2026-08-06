@@ -1,6 +1,7 @@
-import OpenAI from "openai";
-import fs from "fs";
+import OpenAI, { toFile } from "openai";
 import Anthropic from "@anthropic-ai/sdk";
+import path from "path";
+import { readStoredFile } from "./storage";
 import type { DiarizedTurn } from "./types";
 
 let openai: OpenAI | undefined;
@@ -17,9 +18,12 @@ function getAnthropic() {
 
 type WhisperSegment = { start: number; end: number; text: string };
 
-async function transcribeAudioFile(filePath: string): Promise<WhisperSegment[]> {
+async function transcribeAudioFile(filePathOrUrl: string): Promise<WhisperSegment[]> {
+  const buffer = await readStoredFile(filePathOrUrl);
+  const filename = path.basename(filePathOrUrl.split("?")[0]) || "audio";
+
   const response = await getOpenAI().audio.transcriptions.create({
-    file: fs.createReadStream(filePath),
+    file: await toFile(buffer, filename),
     model: "whisper-1",
     response_format: "verbose_json",
   });
