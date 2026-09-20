@@ -1,0 +1,11 @@
+ARQUIVOS DE AUDIO OMITIDOS DESTE PACOTE PARA MANTER O ZIP ABAIXO DE 30 MB.
+
+Na produção, preservar a pasta assets/audio existente no servidor com:
+dia-01.mp3 até dia-21.mp3
+
+NÃO alterar os caminhos dos áudios no código.
+NÃO remover a lógica de reprodução, progresso, seek, velocidade ou retomada.
+Ao entregar as alterações, os arquivos de código devem continuar referenciando:
+assets/audio/dia-01.mp3
+...
+assets/audio/dia-21.mp3
